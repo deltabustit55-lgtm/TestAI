@@ -19,6 +19,11 @@ jobs:
         run: |
           unzip -o TestAI_READY_FOR_GITHUB.zip -d project
 
+      - name: Fix Tesseract
+        run: |
+          sed -i 's/repositories { google(); mavenCentral() }/repositories { google(); mavenCentral(); maven { url = uri("https:\/\/jitpack.io") } }/' project/settings.gradle.kts
+          sed -i 's#cz.adaptech.tesseract4android:tesseract4android:4.7.0#com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.9.0#' project/app/build.gradle.kts
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -29,13 +34,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
-        working-directory: project
-        run: gradle assembleDebug --no-daemon
+        run: gradle -p project assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TestAI-APK
           path: project/app/build/outputs/apk/debug/*.apk
-          
           
