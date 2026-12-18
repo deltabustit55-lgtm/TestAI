@@ -4,8 +4,8 @@ name: Build TestAI APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/build.yml'
+    branches:
+      - main
 
 jobs:
   build:
@@ -23,19 +23,19 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: 8.7
+        uses: gradle/actions/setup-gradle@v4
 
       - name: Build APK
-        run: gradle -p project assembleDebug --no-daemon
+        working-directory: project
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TestAI-APK
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          path: project/app/build/outputs/apk/debug/*.apk
+          
           
