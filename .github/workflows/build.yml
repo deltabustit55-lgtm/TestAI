@@ -4,41 +4,84 @@ name: Build TestAI APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - '.github/workflows/build.yml'
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Download project
+        uses: actions/checkout@v4
 
       - name: Extract project
-        run: unzip -o TestAI_READY_FOR_GITHUB.zip -d project
+        run: |
+          mkdir -p project
+          unzip -o TestAI_READY_FOR_GITHUB.zip -d project
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.7'
 
-      - name: Fix Tesseract dependency
+      - name: Fix Android project configuration
         run: |
-          FILE=$(find project/app -name 'build.gradle*' | head -n 1)
-          sed -i 's#cz.adaptech.tesseract4android:tesseract4android:4.7.0#com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.9.0#g' "$FILE"
+          python3 - <<'PY'
+          from pathlib import Path
 
-      - name: Add JitPack
-        run: |
-          grep -R -q 'jitpack.io' project/settings.gradle* || \
-          sed -i '/repositories {/a\        maven { url = uri("https://jitpack.io") }' project/settings.gradle.kts
+          root = Path("project")
+
+          settings = """pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+                  maven { url = uri("https://jitpack.io") }
+              }
+          }
+
+          rootProject.name = "TestAI"
+          include(":app")
+          """
+
+          (root / "settings.gradle.kts").write_text(settings)
+
+          app = root / "app/build.gradle.kts"
+          content = app.read_text()
+
+          old = "cz.adaptech.tesseract4android:tesseract4android:4.7.0"
+          new = "cz.adaptech.tesseract4android:tesseract4android:4.9.0"
+
+          if old not in content:
+              raise SystemExit("ERROR: Old Tesseract dependency not found")
+
+          app.write_text(content.replace(old, new))
+
+          print("Project configuration fixed successfully")
+          PY
 
       - name: Build APK
         run: gradle -p project assembleDebug --no-daemon
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: TestAI-APK
-          path: project/app/build/outputs/apk/debug/*.apk
+          path: project/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
           
